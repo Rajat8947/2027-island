@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>New Year Island 2027 — Rajat & Laado</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #050816;
+      font-family: 'Inter', sans-serif; color: #f8fafc;
+      user-select: none;
+    }
+    .font-serif-display { font-family: 'Playfair Display', serif; }
+    #scene-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; cursor: grab;
+    }
+    #scene-canvas:active { cursor: grabbing; }
+    .glass {
+      background: rgba(10, 15, 35, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .btn-glow {
+      box-shadow: 0 0 22px rgba(244, 114, 182, 0.45), 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float { animation: floatSlow 3.5s ease-in-out infinite; }
+    .modal-backdrop {
+      background: rgba(3, 6, 18, 0.78);
+      backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="scene-canvas"></canvas>
+
+  <!-- Welcome / Loading Screen -->
+  <div id="welcome-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#040714] via-[#0b132b] to-[#1a1033] transition-opacity duration-700">
+    <div class="max-w-md w-full glass rounded-3xl p-8 shadow-2xl animate-float">
+      <div class="text-xs uppercase tracking-[0.28em] text-pink-300/90 mb-3">A Private 3D World</div>
+      <h1 class="font-serif-display text-3xl sm:text-4xl font-bold bg-gradient-to-r from-amber-200 via-pink-200 to-rose-300 bg-clip-text text-transparent mb-3">
+        Hey <span id="welcome-gf-name">Laado</span>! ♡
+      </h1>
+      <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+        <span id="welcome-bf-name">Rajat</span> built a magical 3D New Year Island just for us — with our Art Gallery, Short Clip Cinema, Giant Ferris Wheel, Cozy Bonfire, and Fireworks under the stars.
+      </p>
+      <button id="enter-btn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white font-semibold text-base btn-glow hover:scale-[1.02] active:scale-[0.98] transition">
+        Enter Our 3D Island ✨
+      </button>
+      <p class="text-[11px] text-slate-400 mt-4">Tip: Turn on sound for fireworks &amp; crackling bonfire</p>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <div id="hud" class="fixed inset-x-0 top-0 z-20 p-3 sm:p-4 flex flex-wrap items-start justify-between gap-2 pointer-events-none opacity-0 transition-opacity duration-500">
+    <!-- Quick Teleport Pills -->
+    <div class="flex flex-wrap gap-1.5 sm:gap-2 pointer-events-auto">
+      <button data-zone="plaza" class="zone-pill glass px-3 py-1.5 rounded-full text-xs font-medium hover:bg-white/15 transition">🏝️ Plaza</button>
+      <button data-zone="gallery" class="zone-pill glass px-3 py-1.5 rounded-full text-xs font-medium hover:bg-white/15 transition">🖼️ Art Gallery</button>
+      <button data-zone="cinema" class="zone-pill glass px-3 py-1.5 rounded-full text-xs font-medium hover:bg-white/15 transition">🎬 Cinema</button>
+      <button data-zone="wheel" class="zone-pill glass px-3 py-1.5 rounded-full text-xs font-medium hover:bg-white/15 transition">🎡 Ferris Wheel</button>
+      <button data-zone="bonfire" class="zone-pill glass px-3 py-1.5 rounded-full text-xs font-medium hover:bg-white/15 transition">🔥 Bonfire</button>
+    </div>
+
+    <!-- Utility Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="gyro-btn" title="Gyroscope Look" class="glass px-3 py-1.5 rounded-full text-xs font-medium hover:bg-white/15 transition flex items-center gap-1">
+        <span>🧭</span><span id="gyro-label" class="hidden sm:inline">Gyro Off</span>
+      </button>
+      <button id="fw-btn" title="Launch Fireworks" class="glass px-3 py-1.5 rounded-full text-xs font-medium hover:bg-white/15 transition">
+        🎆 <span class="hidden sm:inline">Fireworks</span>
+      </button>
+      <button id="audio-btn" title="Toggle Sound" class="glass w-8 h-8 rounded-full flex items-center justify-center text-sm hover:bg-white/15 transition">🔊</button>
+      <button id="edit-btn" title="Customize Names" class="glass w-8 h-8 rounded-full flex items-center justify-center text-sm hover:bg-white/15 transition">✏️</button>
+    </div>
+  </div>
+
+  <!-- Contextual Bottom Action Bar -->
+  <div id="action-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 px-3 w-full max-w-xl pointer-events-none">
+    <button id="ctx-btn" class="pointer-events-auto hidden glass px-5 py-2.5 rounded-full text-sm font-semibold text-amber-200 border border-amber-300/40 btn-glow hover:bg-white/15 transition">
+      Interact
+    </button>
+    <div id="bonfire-controls" class="pointer-events-auto hidden flex items-center gap-2">
+      <button id="roast-btn" class="glass px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-amber-200 hover:bg-white/15 transition">🍡 Roast Marshmallow</button>
+      <button id="wish-btn" class="glass px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-pink-200 hover:bg-white/15 transition">🏮 Release Wish</button>
+      <button id="stand-btn" class="glass px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-white bg-rose-500/40 hover:bg-rose-500/60 transition">Stand Up</button>
+    </div>
+    <div id="wheel-controls" class="pointer-events-auto hidden flex items-center gap-2">
+      <button id="wheel-fw-btn" class="glass px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-amber-200 hover:bg-white/15 transition">🎆 Launch Burst</button>
+      <button id="exit-wheel-btn" class="glass px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-white bg-rose-500/40 hover:bg-rose-500/60 transition">Get Off Wheel</button>
+    </div>
+    <div id="cinema-controls" class="pointer-events-auto hidden flex items-center gap-2">
+      <button id="cinema-replay-btn" class="glass px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-pink-200 hover:bg-white/15 transition">🔁 Replay</button>
+      <button id="exit-cinema-btn" class="glass px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-white bg-rose-500/40 hover:bg-rose-500/60 transition">Stop &amp; Stand Up</button>
+    </div>
+  </div>
+
+  <!-- Mini Cinema Modal -->
+  <div id="cinema-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="glass rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl relative">
+      <button id="close-cinema" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">✕</button>
+      <h2 class="font-serif-display text-2xl text-pink-200 mb-3">Our Short Clip 🎬</h2>
+      <div class="rounded-2xl overflow-hidden bg-black border border-white/10 aspect-video flex items-center justify-center relative">
+        <video id="cinema-video" controls class="w-full h-full object-cover hidden"></video>
+        <canvas id="cinema-fallback" class="w-full h-full"></canvas>
+      </div>
+      <p id="cinema-note" class="text-xs text-slate-300 text-center mt-3">Showing animated New Year 2027 story reel — set <code class="text-amber-200">videoUrl</code> in <code class="text-amber-200">ISLAND_CONFIG</code> to play your own clip.</p>
+    </div>
+  </div>
+
+  <!-- Wish Lantern Modal -->
+  <div id="wish-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="glass rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+      <button id="close-wish" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">✕</button>
+      <h2 class="font-serif-display text-2xl text-amber-200 mb-2">Release a 2027 Wish 🏮</h2>
+      <p class="text-xs text-slate-300 mb-4">Write a wish or promise for the new year and watch our glowing lantern float up into the stars.</p>
+      <textarea id="wish-input" rows="3" placeholder="e.g., More late-night drives, laughter & adventures together in 2027..." class="w-full rounded-2xl bg-black/40 border border-white/15 p-3 text-sm text-white outline-none focus:border-amber-300 mb-4"></textarea>
+      <button id="send-wish-btn" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 font-semibold text-sm btn-glow">Float Into the Sky ✨</button>
+    </div>
+  </div>
+
+  <!-- Customize Modal -->
+  <div id="edit-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="glass rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+      <button id="close-edit" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">✕</button>
+      <h2 class="font-serif-display text-2xl text-pink-200 mb-4">Customize Our Island ✏️</h2>
+      <label class="block text-xs text-slate-300 mb-1">Your Name</label>
+      <input id="edit-bf" type="text" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white mb-3 outline-none focus:border-pink-300" />
+      <label class="block text-xs text-slate-300 mb-1">Her Name / Pet Name</label>
+      <input id="edit-gf" type="text" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white mb-4 outline-none focus:border-pink-300" />
+      <button id="save-edit-btn" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-500 font-semibold text-sm">Save Changes</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ISLAND CONFIG — Drop your own photos & clip URLs here so she sees them automatically!
+    // =========================================================================
+    const ISLAND_CONFIG = {
+      bfName: "Rajat",
+      gfName: "Laado",
+      videoUrl: "", // e.g., "./assets/clip.mp4" or direct MP4 URL
+      photos: [
+        { url: "A:\newisland\Screenshot_2026-04-10-23-48-35-615_com.instagram.android.jpg", caption: "Our favorite smile together ♡" },
+        { url: "A:\newisland\Screenshot_2026-04-18-01-35-52-650_com.instagram.android.jpg", caption: "Every late-night talk feels like magic." },
+        { url: "A:\newisland\Screenshot_2026-06-08-15-03-20-062_com.whatsapp.jpg", caption: "Dancing under the stars with you." },
+        { url: "A:\newisland\Screenshot_2026-06-30-17-43-12-029_com.whatsapp.jpg", caption: "Thank you for making my world brighter." },
+        { url: "A:\newisland\Snapchat-548668340.jpg", caption: "Here’s to 2027 and forever together ✨" }
+      ]
+    };
+
+    function syncNames() {
+      document.getElementById("welcome-bf-name").textContent = ISLAND_CONFIG.bfName;
+      document.getElementById("welcome-gf-name").textContent = ISLAND_CONFIG.gfName;
+      document.getElementById("edit-bf").value = ISLAND_CONFIG.bfName;
+      document.getElementById("edit-gf").value = ISLAND_CONFIG.gfName;
+    }
+    syncNames();
+
+    // Toast helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.opacity = "1";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 3000);
+    }
+
+    // Procedural fallback art for gallery frames if no photo URL is set
+    function makeFallbackArt(idx, caption) {
+      const c = document.createElement("canvas");
+      c.width = 640; c.height = 400;
+      const ctx = c.getContext("2d");
+      const palettes = [
+        ["#1e1b4b", "#f472b6", "#fbbf24"],
+        ["#0f172a", "#38bdf8", "#818cf8"],
+        ["#3b0764", "#fb7185", "#fde68a"],
+        ["#064e3b", "#34d399", "#fef08a"],
+        ["#172554", "#c084fc", "#f9a8d4"]
+      ];
+      const [c1, c2, c3] = palettes[idx % palettes.length];
+      const grad = ctx.createLinearGradient(0, 0, 640, 400);
+      grad.addColorStop(0, c1); grad.addColorStop(0.6, c2); grad.addColorStop(1, c3);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 640, 400);
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.beginPath(); ctx.arc(320, 170, 90, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "italic 26px Georgia, serif"; ctx.textAlign = "center";
+      ctx.fillText(`Memory #${idx + 1}`, 320, 178);
+      ctx.font = "16px sans-serif";
+      ctx.fillText(caption, 320, 225);
+      return c.toDataURL("image/png");
+    }
+    const galleryResolvedUrls = ISLAND_CONFIG.photos.map((p, i) => p.url || makeFallbackArt(i, p.caption));
+
+    // Procedural Canvas Textures (Sand, Grass, Wood, Roughness)
+    function makeGrainTexture(baseHex, speckHex, size = 256, repeat = 4) {
+      const c = document.createElement("canvas");
+      c.width = size; c.height = size;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = baseHex; ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 4500; i++) {
+        ctx.fillStyle = speckHex;
+        ctx.globalAlpha = Math.random() * 0.25;
+        ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat, repeat);
+      return tex;
+    }
+
+    function makeWoodTexture(isRough = false) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = isRough ? "#c4c4c4" : "#5c4033";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = isRough ? "rgba(60,60,60,0.45)" : "rgba(25,14,10,0.45)";
+        ctx.fillRect(0, y, 256, 3);
+      }
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = isRough ? "rgba(255,255,255,0.18)" : "rgba(180,130,90,0.16)";
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 18 + Math.random() * 32, 1.5);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    const sandTex = makeGrainTexture("#c2a878", "#8f754a", 256, 6);
+    const sandRough = makeGrainTexture("#d4d4d4", "#707070", 256, 6);
+    const grassTex = makeGrainTexture("#1f4d36", "#143524", 256, 6);
+    const grassRough = makeGrainTexture("#cccccc", "#666666", 256, 6);
+    const woodTex = makeWoodTexture(false);
+    const woodRough = makeWoodTexture(true);
+
+    // Web Audio API (Fireworks & Crackling Bonfire)
+    let audioCtx = null, audioEnabled = true, bonfireGain = null;
+    function initAudio() {
+      if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      const bufSize = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (Math.random() > 0.996 ? 1.0 : 0.14);
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass"; filter.frequency.value = 520;
+      bonfireGain = audioCtx.createGain();
+      bonfireGain.gain.value = 0;
+      src.connect(filter).connect(bonfireGain).connect(audioCtx.destination);
+      src.start();
+    }
+
+    function playFireworkSound(pan = 0) {
+      if (!audioCtx || !audioEnabled) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.35);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        const panner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+        if (panner) {
+          panner.pan.value = Math.max(-1, Math.min(1, pan));
+          osc.connect(g).connect(panner).connect(audioCtx.destination);
+        } else {
+          osc.connect(g).connect(audioCtx.destination);
+        }
+        osc.start(now); osc.stop(now + 0.42);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // Three.js Scene, Renderer, Sky, Moon & Stars
+    // =========================================================================
+    const canvas = document.getElementById("scene-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070d20, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
+    camera.position.set(0, 4.5, 10);
+
+    // Ambient & Moonlight
+    scene.add(new THREE.HemisphereLight(0x8fa8e8, 0x1e293b, 0.65));
+    const moonLight = new THREE.DirectionalLight(0xcfe0ff, 1.15);
+    moonLight.position.set(-28, 42, -32);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.set(1024, 1024);
+    scene.add(moonLight);
+
+    // Night Sky Dome
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x030614) },
+        bottomColor: { value: new THREE.Color(0x16213e) }
+      },
+      vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform vec3 topColor; uniform vec3 bottomColor; varying vec3 vPos; void main(){ float h = normalize(vPos).y * 0.5 + 0.5; gl_FragColor = vec4(mix(bottomColor, topColor, pow(h, 0.7)), 1.0); }`
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), skyMat));
+
+    // Glowing Moon & Halo
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(4.2, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfef9e7, fog: false }));
+    moon.position.set(-48, 52, -75);
+    scene.add(moon);
+    const moonHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(7.2, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.16, fog: false })
+    );
+    moonHalo.position.copy(moon.position);
+    scene.add(moonHalo);
+
+    // Starfield
+    const starCount = 1200;
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 110 + Math.random() * 55;
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(Math.random() * 0.92 + 0.08);
+      starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+      starPos[i * 3 + 1] = r * Math.cos(ph);
+      starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+    }
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, fog: false })));
+
+    // =========================================================================
+    // Planar Reflection Ocean & Island Terrain
+    // =========================================================================
+    const reflectRT = new THREE.WebGLRenderTarget(512, 512);
+    const reflectCam = new THREE.PerspectiveCamera();
+    const oceanMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uReflect: { value: reflectRT.texture }
+      },
+      vertexShader: `
+        varying vec2 vUv; varying vec4 vClip;
+        void main(){
+          vUv = uv;
+          vClip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          gl_Position = vClip;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform sampler2D uReflect;
+        varying vec2 vUv; varying vec4 vClip;
+        void main(){
+          vec2 ndc = (vClip.xy / vClip.w) * 0.5 + 0.5;
+          vec2 ripple = vec2(sin(vUv.y * 90.0 + uTime * 2.2), cos(vUv.x * 80.0 + uTime * 1.8)) * 0.004;
+          vec3 refl = texture2D(uReflect, vec2(ndc.x, 1.0 - ndc.y) + ripple).rgb;
+          vec3 deep = vec3(0.02, 0.07, 0.16);
+          gl_FragColor = vec4(mix(deep, refl, 0.42), 0.96);
+        }
+      `,
+      transparent: true
+    });
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), oceanMat);
+    ocean.rotation.x = -Math.PI / 2;
+    ocean.position.y = 0;
+    scene.add(ocean);
+
+    // Island Base (Sand & Grass)
+    const sandIsland = new THREE.Mesh(
+      new THREE.CylinderGeometry(24, 27, 1.6, 48),
+      new THREE.MeshStandardMaterial({ map: sandTex, roughnessMap: sandRough, roughness: 0.92 })
+    );
+    sandIsland.position.y = 0.25;
+    sandIsland.receiveShadow = true;
+    scene.add(sandIsland);
+
+    const grassCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(19.5, 21.5, 0.35, 48),
+      new THREE.MeshStandardMaterial({ map: grassTex, roughnessMap: grassRough, roughness: 0.95 })
+    );
+    grassCap.position.y = 1.05;
+    grassCap.receiveShadow = true;
+    scene.add(grassCap);
+
+    // Shoreline Foam Ring
+    const foamRing = new THREE.Mesh(
+      new THREE.RingGeometry(24.2, 26.0, 56),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+    );
+    foamRing.rotation.x = -Math.PI / 2;
+    foamRing.position.y = 0.04;
+    scene.add(foamRing);
+
+    // Catenary Fairy Light String Helper
+    function createFairyString(p1, p2, count = 12, colorHex = 0xfde68a) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        const pos = new THREE.Vector3().lerpVectors(p1, p2, t);
+        pos.y -= Math.sin(t * Math.PI) * 0.65;
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), mat);
+        bulb.position.copy(pos);
+        scene.add(bulb);
+      }
+    }
+
+    // Center Plaza Glowing Dance Arch
+    const archGroup = new THREE.Group();
+    archGroup.position.set(0, 1.2, 0);
+    const archTorus = new THREE.Mesh(
+      new THREE.TorusGeometry(3.2, 0.14, 10, 32, Math.PI),
+      new THREE.MeshBasicMaterial({ color: 0xf9a8d4 })
+    );
+    archGroup.add(archTorus);
+    scene.add(archGroup);
+    const plazaLight = new THREE.PointLight(0xf472b6, 1.4, 14);
+    plazaLight.position.set(0, 3.8, 0);
+    scene.add(plazaLight);
+
+    // Swaying Palm Trees
+    const palmGroups = [];
+    const palmCoords = [[-19, -2], [-18, 5], [19, -4], [6, -18], [-4, -19], [-2, 18], [8, 17]];
+    palmCoords.forEach(([px, pz]) => {
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.36, 6.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 })
+      );
+      trunk.position.set(px, 3.8, pz);
+      trunk.rotation.z = (Math.random() - 0.5) * 0.18;
+      trunk.castShadow = true;
+      scene.add(trunk);
+
+      const crown = new THREE.Group();
+      crown.position.set(px, 6.8, pz);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85, side: THREE.DoubleSide });
+      for (let f = 0; f < 6; f++) {
+        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.2, 4), leafMat);
+        frond.rotation.z = Math.PI / 2.2;
+        frond.rotation.y = (f / 6) * Math.PI * 2;
+        frond.position.set(Math.cos((f / 6) * Math.PI * 2) * 1.1, 0, Math.sin((f / 6) * Math.PI * 2) * 1.1);
+        crown.add(frond);
+      }
+      scene.add(crown);
+      palmGroups.push(crown);
+    });
+
+    // Floating Fireflies
+    const fireflyCount = 65;
+    const ffGeo = new THREE.BufferGeometry();
+    const ffPos = new Float32Array(fireflyCount * 3);
+    for (let i = 0; i < fireflyCount; i++) {
+      ffPos[i * 3] = (Math.random() - 0.5) * 38;
+      ffPos[i * 3 + 1] = 1.6 + Math.random() * 4.5;
+      ffPos[i * 3 + 2] = (Math.random() - 0.5) * 38;
+    }
+    ffGeo.setAttribute("position", new THREE.BufferAttribute(ffPos, 3));
+    const fireflies = new THREE.Points(ffGeo, new THREE.PointsMaterial({ color: 0xfef08a, size: 0.18, transparent: true, opacity: 0.85 }));
+    scene.add(fireflies);
+
+    // =========================================================================
+    // Destination 1: Our Art Gallery (North-West) — Grand Wooden House & Entrance Gate
+    // =========================================================================
+    const galleryPos = new THREE.Vector3(-12, 1.15, -10);
+    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughnessMap: woodRough, roughness: 0.82 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b2a22, roughness: 0.88 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x241712, roughness: 0.78 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e130f, roughness: 0.92 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+    const windowGlowMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.55 });
+
+    const houseW = 16.5;
+    const houseD = 9.0;
+    const wallH = 5.0;
+    const floorY = 1.3;
+
+    // Raised wooden foundation & spacious front porch
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(houseW + 1.4, 0.3, houseD + 2.8), woodMat);
+    deck.position.set(galleryPos.x, 1.15, galleryPos.z + 0.8);
+    deck.receiveShadow = true;
+    scene.add(deck);
+
+    // Front Porch Steps
+    for (let s = 0; s < 2; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.16, 0.55), woodMat);
+      step.position.set(galleryPos.x, 1.08 + s * 0.14, galleryPos.z + houseD / 2 + 2.5 - s * 0.45);
+      step.receiveShadow = true;
+      scene.add(step);
+    }
+
+    // Main House Walls
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(houseW, wallH, 0.35), wallMat);
+    backWall.position.set(galleryPos.x, floorY + wallH / 2, galleryPos.z - houseD / 2);
+    backWall.receiveShadow = true;
+    scene.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, wallH, houseD), wallMat);
+    leftWall.position.set(galleryPos.x - houseW / 2, floorY + wallH / 2, galleryPos.z);
+    scene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, wallH, houseD), wallMat);
+    rightWall.position.set(galleryPos.x + houseW / 2, floorY + wallH / 2, galleryPos.z);
+    scene.add(rightWall);
+
+    // Front Wall split for a grand wide doorway
+    const doorW = 4.6;
+    const sideFrontW = (houseW - doorW) / 2;
+    const frontWallLeft = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, wallH, 0.35), wallMat);
+    frontWallLeft.position.set(galleryPos.x - (doorW / 2 + sideFrontW / 2), floorY + wallH / 2, galleryPos.z + houseD / 2);
+    scene.add(frontWallLeft);
+
+    const frontWallRight = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, wallH, 0.35), wallMat);
+    frontWallRight.position.set(galleryPos.x + (doorW / 2 + sideFrontW / 2), floorY + wallH / 2, galleryPos.z + houseD / 2);
+    scene.add(frontWallRight);
+
+    const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(doorW, 1.05, 0.38), trimMat);
+    doorHeader.position.set(galleryPos.x, floorY + wallH - 0.525, galleryPos.z + houseD / 2);
+    scene.add(doorHeader);
+
+    // Warm glowing front windows
+    [-5.3, 5.3].forEach(wx => {
+      const wFrame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.0, 0.42), trimMat);
+      wFrame.position.set(galleryPos.x + wx, floorY + 2.5, galleryPos.z + houseD / 2);
+      scene.add(wFrame);
+      const wGlass = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.65, 0.44), windowGlowMat);
+      wGlass.position.set(galleryPos.x + wx, floorY + 2.5, galleryPos.z + houseD / 2);
+      scene.add(wGlass);
+    });
+
+    // Front Porch Columns
+    [-7.6, -2.5, 2.5, 7.6].forEach(px => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, wallH, 10), trimMat);
+      col.position.set(galleryPos.x + px, floorY + wallH / 2, galleryPos.z + houseD / 2 + 1.85);
+      col.castShadow = true;
+      scene.add(col);
+    });
+
+    // Grand Pitched Roof with wide overhang
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(13.2, 3.4, 4), roofMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.22, 1, 0.78);
+    roof.position.set(galleryPos.x, floorY + wallH + 1.65, galleryPos.z + 0.4);
+    scene.add(roof);
+
+    // Grand Entrance Gate (Stone Pillars, Overhead Arch & Glowing Lanterns)
+    const gateZ = galleryPos.z + houseD / 2 + 3.4;
+    [-3.1, 3.1].forEach(gx => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.6, 0.85), stoneMat);
+      pillar.position.set(galleryPos.x + gx, floorY + 1.6, gateZ);
+      pillar.castShadow = true;
+      scene.add(pillar);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.25, 1.05), trimMat);
+      cap.position.set(galleryPos.x + gx, floorY + 3.5, gateZ);
+      scene.add(cap);
+
+      const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.42), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      lantern.position.set(galleryPos.x + gx, floorY + 3.9, gateZ);
+      scene.add(lantern);
+
+      const lLight = new THREE.PointLight(0xffd27d, 1.4, 10);
+      lLight.position.set(galleryPos.x + gx, floorY + 4.0, gateZ);
+      scene.add(lLight);
+    });
+
+    // Overhead Wooden Gate Arch Beam
+    const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.38, 0.45), trimMat);
+    gateBeam.position.set(galleryPos.x, floorY + 4.45, gateZ);
+    scene.add(gateBeam);
+
+    // Open double wooden gates swung inward
+    [-2.45, 2.45].forEach((gx, idx) => {
+      const gateDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.14), woodMat);
+      gateDoor.position.set(galleryPos.x + gx, floorY + 1.15, gateZ - 0.7);
+      gateDoor.rotation.y = idx === 0 ? 0.95 : -0.95;
+      scene.add(gateDoor);
+    });
+
+    // Warm fairy lights framing the front porch roofline
+    createFairyString(
+      new THREE.Vector3(galleryPos.x - 8.2, floorY + wallH - 0.1, galleryPos.z + houseD / 2 + 2.0),
+      new THREE.Vector3(galleryPos.x + 8.2, floorY + wallH - 0.1, galleryPos.z + houseD / 2 + 2.0),
+      18, 0xfde68a
+    );
+
+    // Larger framed artworks hung neatly inside on the back wall
+    const imgLoader = new THREE.TextureLoader();
+    for (let i = 0; i < 5; i++) {
+      const ex = galleryPos.x - 6.0 + i * 3.0;
+      const easel = new THREE.Mesh(new THREE.BoxGeometry(2.45, 1.75, 0.14), trimMat);
+      easel.position.set(ex, floorY + 2.4, galleryPos.z - houseD / 2 + 0.25);
+      scene.add(easel);
+      imgLoader.load(galleryResolvedUrls[i], (tex) => {
+        const pic = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.5), new THREE.MeshBasicMaterial({ map: tex }));
+        pic.position.set(ex, floorY + 2.4, galleryPos.z - houseD / 2 + 0.34);
+        scene.add(pic);
+      });
+    }
+    const galLight = new THREE.PointLight(0xffd7a1, 2.8, 20);
+    galLight.position.set(galleryPos.x, floorY + 4.2, galleryPos.z - 0.8);
+    scene.add(galLight);
+
+    // =========================================================================
+    // Destination 2: Mini Cinema (North-East) — Seating Cushions & Fairy Lights
+    // =========================================================================
+    const cinemaPos = new THREE.Vector3(11, 1.15, -10);
+    const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.8, 0.3), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+    screenFrame.position.set(cinemaPos.x, 3.3, cinemaPos.z - 1.6);
+    scene.add(screenFrame);
+    // Live 3D Cinema Screen Texture (uses videoUrl if set, otherwise animated canvas reel)
+    const screenCanvas = document.createElement("canvas");
+    screenCanvas.width = 640; screenCanvas.height = 360;
+    const screenCtx = screenCanvas.getContext("2d");
+    const screenCanvasTex = new THREE.CanvasTexture(screenCanvas);
+    const screenVideoEl = document.createElement("video");
+    screenVideoEl.crossOrigin = "anonymous";
+    screenVideoEl.playsInline = true;
+    screenVideoEl.loop = true;
+    let screenVideoTex = null;
+    if (ISLAND_CONFIG.videoUrl) {
+      screenVideoEl.src = ISLAND_CONFIG.videoUrl;
+      screenVideoTex = new THREE.VideoTexture(screenVideoEl);
+    }
+    const screenMat = new THREE.MeshBasicMaterial({ map: screenVideoTex || screenCanvasTex });
+    const screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 3.3), screenMat);
+    screenGlow.position.set(cinemaPos.x, 3.3, cinemaPos.z - 1.44);
+    scene.add(screenGlow);
+
+    function drawCinemaScreenFrame(t, isPlaying) {
+      screenCtx.fillStyle = "#090d1f";
+      screenCtx.fillRect(0, 0, 640, 360);
+      const grad = screenCtx.createRadialGradient(320, 180, 20, 320, 180, 340);
+      grad.addColorStop(0, isPlaying ? "rgba(244,114,182,0.32)" : "rgba(76,29,149,0.38)");
+      grad.addColorStop(1, "rgba(9,13,31,0.95)");
+      screenCtx.fillStyle = grad;
+      screenCtx.fillRect(0, 0, 640, 360);
+      // Twinkling hearts/stars
+      for (let i = 0; i < 18; i++) {
+        const sx = (i * 97 + t * (isPlaying ? 28 : 6)) % 640;
+        const sy = 40 + ((i * 53) % 280);
+        screenCtx.fillStyle = i % 2 === 0 ? "rgba(253,230,138,0.65)" : "rgba(249,168,212,0.65)";
+        screenCtx.beginPath();
+        screenCtx.arc(sx, sy, 2 + (i % 3), 0, Math.PI * 2);
+        screenCtx.fill();
+      }
+      screenCtx.textAlign = "center";
+      screenCtx.fillStyle = "#fde68a";
+      screenCtx.font = "italic 36px Georgia, serif";
+      screenCtx.fillText(`${ISLAND_CONFIG.bfName} ♡ ${ISLAND_CONFIG.gfName}`, 320, 150);
+      screenCtx.fillStyle = "#f9a8d4";
+      screenCtx.font = "22px sans-serif";
+      screenCtx.fillText(isPlaying ? "Happy New Year 2027 ✨" : "Press Watch to Play Our Clip", 320, 198);
+      screenCtx.fillStyle = "rgba(255,255,255,0.75)";
+      screenCtx.font = "15px sans-serif";
+      screenCtx.fillText(isPlaying ? "Here’s to our next chapter together." : "Outdoor Beach Cinema", 320, 240);
+      screenCanvasTex.needsUpdate = true;
+    }
+    drawCinemaScreenFrame(0, false);
+    // Cozy seating cushions & blanket
+    const blanket = new THREE.Mesh(
+      new THREE.BoxGeometry(4.8, 0.08, 2.8),
+      new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.95 })
+    );
+    blanket.position.set(cinemaPos.x, 1.19, cinemaPos.z + 2.0);
+    scene.add(blanket);
+    [[-1.2, 2.1], [0, 2.3], [1.2, 2.1]].forEach(([cx, cz], idx) => {
+      const cushion = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.5, 0.28, 12),
+        new THREE.MeshStandardMaterial({ color: idx === 1 ? 0xf472b6 : 0xfbbf24, roughness: 0.85 })
+      );
+      cushion.position.set(cinemaPos.x + cx, 1.35, cinemaPos.z + cz);
+      scene.add(cushion);
+    });
+    createFairyString(
+      new THREE.Vector3(cinemaPos.x - 4.0, 4.6, cinemaPos.z - 1.2),
+      new THREE.Vector3(cinemaPos.x + 4.0, 4.6, cinemaPos.z - 1.2),
+      10, 0x93c5fd
+    );
+    const cinLight = new THREE.PointLight(0x93c5fd, 1.6, 13);
+    cinLight.position.set(cinemaPos.x, 3.2, cinemaPos.z + 1.2);
+    scene.add(cinLight);
+
+    // =========================================================================
+    // Destination 3: Giant Ferris Wheel with LED Marquee Lights (South-East)
+    // =========================================================================
+    const wheelZone = new THREE.Group();
+    wheelZone.position.set(16, 0.9, 12);
+    scene.add(wheelZone);
+
+    // Wooden Pier & Pilings
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(10, 0.35, 11), woodMat);
+    pier.position.set(0, 0.45, 0);
+    pier.receiveShadow = true;
+    wheelZone.add(pier);
+    [[-4.2, -4.2], [4.2, -4.2], [-4.2, 4.2], [4.2, 4.2]].forEach(([px, pz]) => {
+      const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 3.2, 10), woodMat);
+      piling.position.set(px, -0.7, pz);
+      wheelZone.add(piling);
+    });
+
+    // Support A-frame
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.75, roughness: 0.25 });
+    [-1.4, 1.4].forEach(sz => {
+      const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 11.5, 8), steelMat);
+      leg1.position.set(-2.6, 5.6, sz); leg1.rotation.z = -0.38;
+      wheelZone.add(leg1);
+      const leg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 11.5, 8), steelMat);
+      leg2.position.set(2.6, 5.6, sz); leg2.rotation.z = 0.38;
+      wheelZone.add(leg2);
+    });
+
+    const wheelSpinner = new THREE.Group();
+    wheelSpinner.position.set(0, 10.6, 0);
+    wheelZone.add(wheelSpinner);
+
+    const rimRadius = 8.2;
+    [-0.75, 0.75].forEach(rz => {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(rimRadius, 0.14, 10, 48), steelMat);
+      rim.position.z = rz;
+      wheelSpinner.add(rim);
+    });
+    // Glowing cyan inner ring
+    const innerGlowRing = new THREE.Mesh(
+      new THREE.TorusGeometry(rimRadius * 0.52, 0.08, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    wheelSpinner.add(innerGlowRing);
+
+    // Central glowing hub
+    const hub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 1.9, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    hub.rotation.x = Math.PI / 2;
+    wheelSpinner.add(hub);
+
+    // Marquee LED Bulbs & Gondolas
+    const wheelBulbs = [];
+    const gondolas = [];
+    const bulbColors = [0xf472b6, 0xfbbf24, 0x38bdf8, 0x4ade80, 0xfb7185];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      // Spoke
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, rimRadius * 2, 6), steelMat);
+      spoke.rotation.z = a;
+      wheelSpinner.add(spoke);
+
+      // Marquee bulbs
+      [-0.86, 0.86].forEach(bz => {
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 8, 8),
+          new THREE.MeshBasicMaterial({ color: bulbColors[i % bulbColors.length] })
+        );
+        bulb.position.set(Math.cos(a) * rimRadius, Math.sin(a) * rimRadius, bz);
+        wheelSpinner.add(bulb);
+        wheelBulbs.push(bulb);
+      });
+
+      // Gondola cabin
+      const gon = new THREE.Group();
+      gon.position.set(Math.cos(a) * rimRadius, Math.sin(a) * rimRadius, 0);
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 1.0, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.35 })
+      );
+      cabin.position.y = -0.7;
+      gon.add(cabin);
+      const win = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.42, 0.8),
+        new THREE.MeshBasicMaterial({ color: 0xffedd5 })
+      );
+      win.position.y = -0.58;
+      gon.add(win);
+      wheelSpinner.add(gon);
+      gondolas.push(gon);
+    }
+    const wheelLight = new THREE.PointLight(0xf472b6, 2.2, 24);
+    wheelLight.position.set(0, 10.6, 3.2);
+    wheelZone.add(wheelLight);
+
+    // =========================================================================
+    // Destination 4: Cozy Bonfire & Benches (South-West)
+    // =========================================================================
+    const bonfirePos = new THREE.Vector3(-12, 1.15, 11);
+    const bonfireGroup = new THREE.Group();
+    bonfireGroup.position.copy(bonfirePos);
+    scene.add(bonfireGroup);
+
+    // Fire logs
+    for (let i = 0; i < 6; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.95 }));
+      const a = (i / 6) * Math.PI * 2;
+      log.position.set(Math.cos(a) * 0.45, 0.2, Math.sin(a) * 0.45);
+      log.rotation.z = Math.PI / 2.6;
+      log.rotation.y = -a;
+      bonfireGroup.add(log);
+    }
+    // Flame cones
+    const flameOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(0.65, 1.65, 10),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.88 })
+    );
+    flameOuter.position.y = 0.85;
+    bonfireGroup.add(flameOuter);
+    const flameInner = new THREE.Mesh(
+      new THREE.ConeGeometry(0.38, 1.15, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
+    );
+    flameInner.position.y = 0.65;
+    bonfireGroup.add(flameInner);
+
+    const bonfireLight = new THREE.PointLight(0xff8c2b, 3.2, 16);
+    bonfireLight.position.set(0, 1.6, 0);
+    bonfireGroup.add(bonfireLight);
+
+    // Rising Ember Particles
+    const emberCount = 45;
+    const emberGeo = new THREE.BufferGeometry();
+    const emberPos = new Float32Array(emberCount * 3);
+    for (let i = 0; i < emberCount; i++) {
+      emberPos[i * 3] = (Math.random() - 0.5) * 1.1;
+      emberPos[i * 3 + 1] = Math.random() * 4.0;
+      emberPos[i * 3 + 2] = (Math.random() - 0.5) * 1.1;
+    }
+    emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPos, 3));
+    const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({ color: 0xfdba74, size: 0.12, transparent: true, opacity: 0.9 }));
+    bonfireGroup.add(embers);
+
+    // Wooden Bench near the Bonfire
+    const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 0.85), woodMat);
+    benchSeat.position.set(0, 0.55, 2.7);
+    benchSeat.castShadow = true;
+    bonfireGroup.add(benchSeat);
+    [-1.2, 1.2].forEach(lx => {
+      const bleg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.7), woodMat);
+      bleg.position.set(lx, 0.27, 2.7);
+      bonfireGroup.add(bleg);
+    });
+
+    // =========================================================================
+    // Couple Characters (Rajat & Laado)
+    // =========================================================================
+    function createPerson(shirtColor, hairColor) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.9, 10), new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 }));
+      body.position.y = 0.85; body.castShadow = true; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.6 }));
+      head.position.y = 1.52; head.castShadow = true; g.add(head);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.9 }));
+      hair.position.y = 1.56; g.add(hair);
+      return g;
+    }
+
+    const playerGroup = new THREE.Group();
+    playerGroup.position.set(0, 1.15, 2);
+    const rajat = createPerson(0x1e3a8a, 0x111827);
+    rajat.position.x = -0.38;
+    const laado = createPerson(0xbe185d, 0x1c1917);
+    laado.position.x = 0.38;
+    playerGroup.add(rajat, laado);
+    scene.add(playerGroup);
+
+    // =========================================================================
+    // Fireworks & Sky Lanterns
+    // =========================================================================
+    const fireworks = [];
+    const fwColors = [0xf472b6, 0xfbbf24, 0x38bdf8, 0x4ade80, 0xc084fc, 0xfb7185];
+    function launchFirework(x = (Math.random() - 0.5) * 44, z = -18 - Math.random() * 22) {
+      const y = 16 + Math.random() * 14;
+      const color = fwColors[Math.floor(Math.random() * fwColors.length)];
+      const count = 80;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      const vels = [];
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(Math.random() * 2 - 1);
+        const sp = 0.14 + Math.random() * 0.22;
+        vels.push(new THREE.Vector3(Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp, Math.sin(ph) * Math.sin(th) * sp));
+      }
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ color, size: 0.42, transparent: true, opacity: 1, fog: false });
+      const pts = new THREE.Points(geo, mat);
+      scene.add(pts);
+      fireworks.push({ pts, vels, life: 1.0 });
+      playFireworkSound(x / 30);
+    }
+
+    const lanterns = [];
+    function spawnLantern() {
+      const l = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.22, 0.55, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a })
+      );
+      l.position.set(bonfirePos.x, bonfirePos.y + 2.0, bonfirePos.z);
+      scene.add(l);
+      lanterns.push({ mesh: l, speed: 0.03 + Math.random() * 0.02, drift: Math.random() * Math.PI * 2 });
+    }
+
+    // =========================================================================
+    // Camera, Drag, Keyboard & Gyroscope Controls
+    // =========================================================================
+    let yaw = 0, pitch = 0.12;
+    let isDragging = false, lastX = 0, lastY = 0;
+    let gyroEnabled = false, gyroBaseAlpha = null;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true; lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      yaw -= dx * 0.0055;
+      pitch = Math.max(-1.25, Math.min(1.25, pitch - dy * 0.0055));
+    });
+    window.addEventListener("pointerup", () => { isDragging = false; });
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => { keys[e.code] = true; });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    function onDeviceOrientation(e) {
+      if (!gyroEnabled || e.beta === null) return;
+      if (gyroBaseAlpha === null && e.alpha !== null) gyroBaseAlpha = e.alpha;
+      const dAlpha = e.alpha !== null ? (e.alpha - gyroBaseAlpha) : 0;
+      yaw = THREE.MathUtils.degToRad(dAlpha) * 0.9;
+      pitch = THREE.MathUtils.degToRad(Math.max(-65, Math.min(75, e.beta - 55)));
+    }
+    document.getElementById("gyro-btn").addEventListener("click", async () => {
+      if (!gyroEnabled) {
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          try {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== "granted") { showToast("Gyro permission denied"); return; }
+          } catch (e) {
+            showToast("Gyro not available on this device");
+            return;
+          }
+        }
+        gyroEnabled = true;
+        gyroBaseAlpha = null;
+        window.addEventListener("deviceorientation", onDeviceOrientation);
+        document.getElementById("gyro-label").textContent = "Gyro On";
+        showToast("Gyroscope look enabled 🧭");
+      } else {
+        gyroEnabled = false;
+        window.removeEventListener("deviceorientation", onDeviceOrientation);
+        document.getElementById("gyro-label").textContent = "Gyro Off";
+        showToast("Gyroscope look disabled");
+      }
+    });
+
+    let mode = "roam"; // roam | wheel | bonfire | cinema
+    const zones = {
+      plaza: new THREE.Vector3(0, 1.15, 2),
+      gallery: new THREE.Vector3(-12, 1.15, -6.2),
+      cinema: new THREE.Vector3(11, 1.15, -6.2),
+      wheel: new THREE.Vector3(16, 1.15, 6.8),
+      bonfire: new THREE.Vector3(-12, 1.15, 14.5)
+    };
+
+    function setMode(newMode) {
+      if (mode === "cinema" && newMode !== "cinema") {
+        screenVideoEl.pause();
+      }
+      mode = newMode;
+      document.getElementById("bonfire-controls").classList.toggle("hidden", mode !== "bonfire");
+      document.getElementById("wheel-controls").classList.toggle("hidden", mode !== "wheel");
+      document.getElementById("cinema-controls").classList.toggle("hidden", mode !== "cinema");
+      if (mode === "bonfire") {
+        // Re-attach couple to scene if coming from the Ferris wheel
+        if (playerGroup.parent !== scene) scene.add(playerGroup);
+        // Seat Rajat & Laado side-by-side on the bench facing the bonfire
+        playerGroup.position.set(bonfirePos.x, bonfirePos.y + 0.12, bonfirePos.z + 2.7);
+        playerGroup.rotation.y = Math.PI;
+        rajat.position.y = -0.35; laado.position.y = -0.35;
+        rajat.position.x = -0.38; laado.position.x = 0.38;
+        showToast("Cozy by the bonfire with your favorite person 🔥");
+      } else if (mode === "wheel") {
+        // Seat Rajat & Laado side-by-side inside the first gondola cabin
+        gondolas[0].add(playerGroup);
+        playerGroup.position.set(0, -1.05, 0);
+        playerGroup.rotation.set(0, 0, 0);
+        rajat.position.set(-0.26, -0.38, 0);
+        laado.position.set(0.26, -0.38, 0);
+        showToast("Enjoying the Ferris wheel ride together 🎡✨");
+      } else if (mode === "cinema") {
+        if (playerGroup.parent !== scene) scene.add(playerGroup);
+        // Seat Rajat & Laado on the cushions facing the outdoor screen
+        playerGroup.position.set(cinemaPos.x, cinemaPos.y + 0.05, cinemaPos.z + 2.1);
+        playerGroup.rotation.y = Math.PI;
+        rajat.position.set(-0.42, -0.4, 0);
+        laado.position.set(0.42, -0.4, 0);
+        if (ISLAND_CONFIG.videoUrl) {
+          screenVideoEl.muted = !audioEnabled;
+          screenVideoEl.play().catch(() => {});
+        }
+        showToast("Now playing on the big screen 🎬✨");
+      } else {
+        if (playerGroup.parent !== scene) {
+          scene.add(playerGroup);
+          playerGroup.position.copy(zones.wheel);
+        }
+        rajat.position.set(-0.38, 0, 0);
+        laado.position.set(0.38, 0, 0);
+      }
+    }
+
+    document.querySelectorAll(".zone-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const z = btn.dataset.zone;
+        setMode("roam");
+        playerGroup.position.copy(zones[z]);
+        showToast(`Arrived at ${btn.textContent.trim()}`);
+      });
+    });
+
+    // Contextual Interact Button
+    const ctxBtn = document.getElementById("ctx-btn");
+    let nearZone = null;
+    ctxBtn.addEventListener("click", () => {
+      if (nearZone === "gallery") openGallery();
+      else if (nearZone === "cinema") openCinema();
+      else if (nearZone === "wheel") setMode("wheel");
+      else if (nearZone === "bonfire") setMode("bonfire");
+    });
+
+    document.getElementById("exit-wheel-btn").addEventListener("click", () => setMode("roam"));
+    document.getElementById("stand-btn").addEventListener("click", () => setMode("roam"));
+    document.getElementById("exit-cinema-btn").addEventListener("click", () => setMode("roam"));
+    document.getElementById("cinema-replay-btn").addEventListener("click", () => {
+      if (ISLAND_CONFIG.videoUrl) {
+        screenVideoEl.currentTime = 0;
+        screenVideoEl.play().catch(() => {});
+      }
+      showToast("Replaying our short clip 🎬");
+    });
+    document.getElementById("wheel-fw-btn").addEventListener("click", () => launchFirework());
+    document.getElementById("fw-btn").addEventListener("click", () => { launchFirework(); setTimeout(() => launchFirework(), 300); });
+    document.getElementById("roast-btn").addEventListener("click", () => showToast("Toasting golden marshmallows together by the fire 🍡🔥"));
+
+    // Audio toggle
+    document.getElementById("audio-btn").addEventListener("click", (e) => {
+      audioEnabled = !audioEnabled;
+      e.target.textContent = audioEnabled ? "🔊" : "🔇";
+      if (audioEnabled) initAudio();
+    });
+
+    // Gallery modal
+    let galIdx = 0;
+    const galModal = document.getElementById("gallery-modal");
+    // Cinema plays directly on the 3D outdoor screen
+    function openCinema() {
+      setMode("cinema");
+    }
+    function renderGallery() {
+      if (!galModal) return;
+      const img = document.getElementById("gal-img");
+      const cap = document.getElementById("gal-caption");
+      if (img) img.src = galleryResolvedUrls[galIdx];
+      if (cap) cap.textContent = ISLAND_CONFIG.photos[galIdx].caption;
+    }
+    function openGallery() {
+      if (!galModal) { showToast("Walk inside the Art Gallery house to view your memories 🖼️"); return; }
+      renderGallery();
+      galModal.classList.remove("hidden");
+      galModal.classList.add("flex");
+    }
+    if (document.getElementById("close-gallery")) {
+      document.getElementById("close-gallery").addEventListener("click", () => { galModal.classList.add("hidden"); galModal.classList.remove("flex"); });
+    }
+    if (document.getElementById("gal-prev")) {
+      document.getElementById("gal-prev").addEventListener("click", () => { galIdx = (galIdx - 1 + galleryResolvedUrls.length) % galleryResolvedUrls.length; renderGallery(); });
+    }
+    if (document.getElementById("gal-next")) {
+      document.getElementById("gal-next").addEventListener("click", () => { galIdx = (galIdx + 1) % galleryResolvedUrls.length; renderGallery(); });
+    }
+
+    // Wish modal
+    const wishModal = document.getElementById("wish-modal");
+    document.getElementById("wish-btn").addEventListener("click", () => { wishModal.classList.remove("hidden"); wishModal.classList.add("flex"); });
+    document.getElementById("close-wish").addEventListener("click", () => { wishModal.classList.add("hidden"); wishModal.classList.remove("flex"); });
+    document.getElementById("send-wish-btn").addEventListener("click", () => {
+      spawnLantern();
+      wishModal.classList.add("hidden"); wishModal.classList.remove("flex");
+      document.getElementById("wish-input").value = "";
+      showToast("Your 2027 wish lantern is floating into the stars 🏮");
+    });
+
+    // Customize modal
+    const editModal = document.getElementById("edit-modal");
+    document.getElementById("edit-btn").addEventListener("click", () => { editModal.classList.remove("hidden"); editModal.classList.add("flex"); });
+    document.getElementById("close-edit").addEventListener("click", () => { editModal.classList.add("hidden"); editModal.classList.remove("flex"); });
+    document.getElementById("save-edit-btn").addEventListener("click", () => {
+      ISLAND_CONFIG.bfName = document.getElementById("edit-bf").value.trim() || "Rajat";
+      ISLAND_CONFIG.gfName = document.getElementById("edit-gf").value.trim() || "Laado";
+      syncNames();
+      editModal.classList.add("hidden"); editModal.classList.remove("flex");
+      showToast("Names updated!");
+    });
+
+    // Enter Island button
+    document.getElementById("enter-btn").addEventListener("click", () => {
+      initAudio();
+      const ws = document.getElementById("welcome-screen");
+      ws.style.opacity = "0";
+      setTimeout(() => ws.remove(), 700);
+      document.getElementById("hud").style.opacity = "1";
+      launchFirework(-10, -24);
+      setTimeout(() => launchFirework(12, -26), 450);
+    });
+
+    // Resize handler
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // Main Animation Loop
+    // =========================================================================
+    let lastAutoFw = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const t = now * 0.001;
+
+      // Palm sway
+      palmGroups.forEach((crown, i) => {
+        crown.rotation.z = Math.sin(t * 1.1 + i) * 0.05;
+        crown.rotation.x = Math.cos(t * 0.8 + i) * 0.04;
+      });
+
+      // Ferris Wheel spin & marquee bulbs
+      wheelSpinner.rotation.z = t * 0.22;
+      gondolas.forEach(g => { g.rotation.z = -wheelSpinner.rotation.z; });
+      wheelBulbs.forEach((b, i) => {
+        const pulse = Math.sin(t * 5 + i * 0.9) > 0;
+        b.scale.setScalar(pulse ? 1.25 : 0.85);
+      });
+
+      // Bonfire flicker & embers
+      flameOuter.scale.set(1 + Math.sin(t * 12) * 0.08, 1 + Math.cos(t * 15) * 0.14, 1);
+      flameInner.scale.set(1 + Math.cos(t * 16) * 0.08, 1 + Math.sin(t * 19) * 0.18, 1);
+      bonfireLight.intensity = 2.8 + Math.sin(t * 14) * 0.55;
+      const ePos = embers.geometry.attributes.position;
+      for (let i = 0; i < emberCount; i++) {
+        let y = ePos.getY(i) + 0.032;
+        if (y > 4.2) y = 0.2;
+        ePos.setY(i, y);
+      }
+      ePos.needsUpdate = true;
+
+      // Ocean foam pulse
+      foamRing.material.opacity = 0.2 + Math.sin(t * 1.6) * 0.09;
+      oceanMat.uniforms.uTime.value = t;
+
+      // Floating fireflies drift
+      const fPos = fireflies.geometry.attributes.position;
+      for (let i = 0; i < fireflyCount; i++) {
+        fPos.setY(i, fPos.getY(i) + Math.sin(t * 1.8 + i) * 0.004);
+      }
+      fPos.needsUpdate = true;
+
+      // Auto fireworks every few seconds
+      if (t - lastAutoFw > 4.8) {
+        lastAutoFw = t;
+        launchFirework();
+      }
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const f = fireworks[i];
+        f.life -= 0.014;
+        const p = f.pts.geometry.attributes.position;
+        for (let j = 0; j < f.vels.length; j++) {
+          f.vels[j].y -= 0.0028;
+          p.setXYZ(j, p.getX(j) + f.vels[j].x, p.getY(j) + f.vels[j].y, p.getZ(j) + f.vels[j].z);
+        }
+        p.needsUpdate = true;
+        f.pts.material.opacity = Math.max(0, f.life);
+        if (f.life <= 0) { scene.remove(f.pts); fireworks.splice(i, 1); }
+      }
+
+      // Sky lanterns
+      for (let i = lanterns.length - 1; i >= 0; i--) {
+        const l = lanterns[i];
+        l.mesh.position.y += l.speed;
+        l.mesh.position.x += Math.sin(t + l.drift) * 0.012;
+        if (l.mesh.position.y > 48) { scene.remove(l.mesh); lanterns.splice(i, 1); }
+      }
+
+      // Movement & Proximity checks
+      if (mode === "roam") {
+        const speed = 0.14;
+        const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const move = new THREE.Vector3();
+        if (keys["KeyW"] || keys["ArrowUp"]) move.add(fwd);
+        if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
+        if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
+        if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
+        if (move.lengthSq() > 0) {
+          move.normalize().multiplyScalar(speed);
+          playerGroup.position.add(move);
+          const d = Math.hypot(playerGroup.position.x, playerGroup.position.z);
+          if (d > 21) { playerGroup.position.x *= 21 / d; playerGroup.position.z *= 21 / d; }
+          playerGroup.rotation.y = Math.atan2(move.x, move.z);
+        }
+
+        // Camera follow
+        camera.position.set(
+          playerGroup.position.x + Math.sin(yaw) * 7.2,
+          playerGroup.position.y + 3.6 - Math.sin(pitch) * 2.5,
+          playerGroup.position.z + Math.cos(yaw) * 7.2
+        );
+        camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.5 + Math.sin(pitch) * 4, playerGroup.position.z);
+
+        // Proximity prompt
+        const checks = [
+          ["gallery", zones.gallery, "🖼️ Open Art Gallery"],
+          ["cinema", zones.cinema, "🎬 Watch Our Short Clip"],
+          ["wheel", zones.wheel, "🎡 Ride Giant Ferris Wheel"],
+          ["bonfire", zones.bonfire, "🔥 Sit & Wish by Bonfire"]
+        ];
+        nearZone = null;
+        for (const [id, pos, label] of checks) {
+          if (playerGroup.position.distanceTo(pos) < 5.2) { nearZone = id; ctxBtn.textContent = label; break; }
+        }
+        ctxBtn.classList.toggle("hidden", !nearZone);
+      } else if (mode === "wheel") {
+        ctxBtn.classList.add("hidden");
+        // Smooth panoramic view showing the entire glowing Ferris wheel & ocean
+        const center = new THREE.Vector3(wheelZone.position.x, wheelZone.position.y + 10.6, wheelZone.position.z);
+        const dist = 24;
+        const orbitYaw = yaw + Math.sin(t * 0.12) * 0.18;
+        camera.position.set(
+          center.x + Math.sin(orbitYaw) * dist,
+          Math.max(3.5, center.y - 2.0 - Math.sin(pitch) * 10),
+          center.z + Math.cos(orbitYaw) * dist
+        );
+        camera.lookAt(center.x, center.y + Math.sin(pitch) * 3, center.z);
+      } else if (mode === "bonfire") {
+        ctxBtn.classList.add("hidden");
+        camera.position.set(bonfirePos.x, bonfirePos.y + 1.9, bonfirePos.z + 4.4);
+        camera.rotation.set(pitch, yaw, 0, "YXZ");
+      } else if (mode === "cinema") {
+        ctxBtn.classList.add("hidden");
+        if (!ISLAND_CONFIG.videoUrl) {
+          drawCinemaScreenFrame(t, true);
+        }
+        // Smooth seated view looking directly at the outdoor 3D screen
+        camera.position.set(cinemaPos.x, cinemaPos.y + 2.15, cinemaPos.z + 5.2);
+        camera.lookAt(cinemaPos.x, cinemaPos.y + 2.15, cinemaPos.z - 1.44);
+      }
+
+      // Distance-based bonfire audio fade
+      if (bonfireGain && audioCtx) {
+        const dist = camera.position.distanceTo(bonfirePos);
+        const target = audioEnabled ? Math.max(0, 0.22 * (1 - dist / 22)) : 0;
+        bonfireGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.15);
+      }
+
+      // Planar Reflection Pass
+      ocean.visible = false;
+      reflectCam.copy(camera);
+      reflectCam.position.y = -camera.position.y;
+      reflectCam.rotation.x = -camera.rotation.x;
+      renderer.setRenderTarget(reflectRT);
+      renderer.render(scene, reflectCam);
+      renderer.setRenderTarget(null);
+      ocean.visible = true;
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
